@@ -1,6 +1,8 @@
 # character-frame-generator
 
 [![CI](https://github.com/unagi/character-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/unagi/character-generator/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/unagi/character-generator/actions/workflows/codeql.yml/badge.svg)](https://github.com/unagi/character-generator/actions/workflows/codeql.yml)
+[![codecov](https://codecov.io/gh/unagi/character-generator/graph/badge.svg)](https://codecov.io/gh/unagi/character-generator)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Apple Silicon **Mac（16GB Unified Memory）** 上で、**FLUX 3 Image Klein（MLX 6-bit / マルチリファレンス）** を使い、2D ゲーム用キャラクターの多方向・アクションフレーム（**≤120×120px スクエア透過 PNG・スプライトシート**）を生成するためのツール一式です。

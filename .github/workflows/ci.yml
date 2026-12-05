@@ -33,8 +33,15 @@ jobs:
       - name: Type check (mypy)
         run: uv run mypy src
 
-      - name: Run tests (pytest)
-        run: uv run pytest -v
+      - name: Run tests with coverage (pytest)
+        run: uv run pytest -v --cov=charframe --cov-report=xml --cov-report=term-missing
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: ./coverage.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Smoke test CLI dry-run against repository configs
         run: |
