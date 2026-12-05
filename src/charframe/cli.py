@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal
 
 import typer
 from rich.console import Console
@@ -44,9 +44,11 @@ def cmd_slice(
     sheet: Path = typer.Option(..., "--sheet", "-s", help="Path to multi-cut reference sheet (e.g. 3x3 PNG/JPG)"),
     char_config: Path = typer.Option(..., "--char", "-c", help="Path to character YAML config"),
     sheet_key: str = typer.Option(..., "--key", "-k", help="Sheet key in YAML (e.g. 'angles' or 'actions')"),
-    out_dir: Path = typer.Option(Path("datasets/neko_samurai"), "--out", "-o", help="Output directory for sliced images"),
-    drop: Optional[str] = typer.Option(None, "--drop", help="Comma-separated 1-based cell numbers to skip (e.g. '2,4')"),
-    resolution: Optional[int] = typer.Option(None, "--res", help="Override square size (default 512)"),
+    out_dir: Path = typer.Option(
+        Path("datasets/neko_samurai"), "--out", "-o", help="Output directory for sliced images"
+    ),
+    drop: str | None = typer.Option(None, "--drop", help="Comma-separated 1-based cell numbers to skip (e.g. '2,4')"),
+    resolution: int | None = typer.Option(None, "--res", help="Override square size (default 512)"),
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
 ) -> None:
     """Slice a multi-cut reference sheet into clean individual reference images (+ captions & contact sheet)."""
@@ -74,15 +76,23 @@ def cmd_try_prompt(
         help="Reference image file(s) or directory (up to 10 images for FLUX 3)",
     ),
     out: Path = typer.Option(Path("output/try/test_cut.png"), "--out", "-o", help="Output <=120px sprite path"),
-    backend: Literal["flux3", "zimage"] = typer.Option("flux3", "--backend", help="Inference backend ('flux3' or 'zimage')"),
-    model_tier: str = typer.Option("6bit", "--model", help="FLUX 3 MLX quantization tier ('6bit' recommended for 16GB Mac, or '8bit')"),
-    lora: Optional[Path] = typer.Option(None, "--lora", "-l", help="Optional LoRA (.safetensors) when using --backend zimage"),
+    backend: Literal["flux3", "zimage"] = typer.Option(
+        "flux3", "--backend", help="Inference backend ('flux3' or 'zimage')"
+    ),
+    model_tier: str = typer.Option(
+        "6bit", "--model", help="FLUX 3 MLX quantization tier ('6bit' recommended for 16GB Mac, or '8bit')"
+    ),
+    lora: Path | None = typer.Option(
+        None, "--lora", "-l", help="Optional LoRA (.safetensors) when using --backend zimage"
+    ),
     size: int = typer.Option(120, "--size", help="Final square sprite size (<=120px)"),
     gen_size: int = typer.Option(384, "--gen-size", help="Inference size (multiple of 16; 256/384/512 recommended)"),
     seed: int = typer.Option(42, "--seed", help="Random seed"),
     upsample: bool = typer.Option(False, "--upsample", help="Enable FLUX 3 prompt upsampler"),
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Validate inputs and print the command without running inference"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Validate inputs and print the command without running inference"
+    ),
 ) -> None:
     """Try a single text prompt on Mac 16GB and output both raw and <=120px transparent sprite."""
     raw_path = out.with_name(f"{out.stem}_raw{out.suffix}")
@@ -137,12 +147,16 @@ def cmd_generate(
         help="Batch prompts YAML",
     ),
     out_dir: Path = typer.Option(Path("output/neko_samurai"), "--out", "-o", help="Output directory"),
-    backend: Optional[Literal["flux3", "zimage"]] = typer.Option(None, "--backend", help="Override backend from YAML"),
-    model_tier: Optional[str] = typer.Option(None, "--model", help="Override FLUX 3 model tier (e.g. '6bit', '8bit')"),
-    lora: Optional[Path] = typer.Option(None, "--lora", "-l", help="Optional LoRA (.safetensors) for zimage backend"),
-    only: Optional[str] = typer.Option(None, "--only", help="Comma-separated animation names to run (e.g. 'idle_down,attack_left')"),
+    backend: Literal["flux3", "zimage"] | None = typer.Option(None, "--backend", help="Override backend from YAML"),
+    model_tier: str | None = typer.Option(None, "--model", help="Override FLUX 3 model tier (e.g. '6bit', '8bit')"),
+    lora: Path | None = typer.Option(None, "--lora", "-l", help="Optional LoRA (.safetensors) for zimage backend"),
+    only: str | None = typer.Option(
+        None, "--only", help="Comma-separated animation names to run (e.g. 'idle_down,attack_left')"
+    ),
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Validate YAML & references and print commands without running inference"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Validate YAML & references and print commands without running inference"
+    ),
 ) -> None:
     """Batch-generate all cuts from YAML on Mac 16GB and pack into <=120px spritesheet + HTML preview."""
     only_set = {x.strip() for x in only.split(",") if x.strip()} if only else None
@@ -180,14 +194,12 @@ def cmd_pack(
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
 ) -> None:
     """Normalize a folder of PNG images to <=120px transparent squares and pack into spritesheet + HTML preview."""
-    raw_files = sorted(
-        p for p in input_dir.glob("*.png") if not p.name.startswith("_contact_")
-    )
+    raw_files = sorted(p for p in input_dir.glob("*.png") if not p.name.startswith("_contact_"))
     if not raw_files:
         raise typer.BadParameter(f"No PNG files found in {input_dir}")
 
     norm_dir = out_dir / "frames"
-    grouped: dict[str, dict[str, object]] = {}
+    grouped: dict[str, dict[str, Any]] = {}
 
     for p in raw_files:
         out_frame = norm_dir / p.name
@@ -195,7 +207,7 @@ def cmd_pack(
         parts = p.stem.split("_")
         group_key = "_".join(parts[:2]) if len(parts) >= 2 else "all"
         grouped.setdefault(group_key, {"fps": fps, "frames": []})
-        grouped[group_key]["frames"].append(out_frame)  # type: ignore[union-attr]
+        grouped[group_key]["frames"].append(out_frame)
 
     png, js, html = pack_spritesheet(grouped, output_dir=out_dir, sheet_name=name, frame_size=size)
     console.print(
@@ -210,7 +222,9 @@ def cmd_pack(
 def cmd_prepare_colab(
     char_config: Path = typer.Option(..., "--char", "-c", help="Path to character YAML config"),
     dataset_dir: Path = typer.Option(..., "--dataset", "-d", help="Directory containing sliced PNG+TXT dataset"),
-    out_dir: Path = typer.Option(Path("output/colab_bundle"), "--out", "-o", help="Output directory for Colab ZIP + YAML"),
+    out_dir: Path = typer.Option(
+        Path("output/colab_bundle"), "--out", "-o", help="Output directory for Colab ZIP + YAML"
+    ),
     steps: int = typer.Option(1200, "--steps", help="Training steps"),
     lr: float = typer.Option(1e-4, "--lr", help="Learning rate"),
     rank: int = typer.Option(16, "--rank", help="LoRA rank"),

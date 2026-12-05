@@ -1,5 +1,8 @@
 # character-frame-generator
 
+[![CI](https://github.com/unagi/character-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/unagi/character-generator/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Apple Silicon **Mac（16GB Unified Memory）** 上で、**FLUX 3 Image Klein（MLX 6-bit / マルチリファレンス）** を使い、2D ゲーム用キャラクターの多方向・アクションフレーム（**≤120×120px スクエア透過 PNG・スプライトシート**）を生成するためのツール一式です。
 
 ---
@@ -133,6 +136,15 @@ character-frame-generator/
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — 設計意図（なぜ FLUX 3 6-bit か、なぜ 384px→120px か）とデータフロー・JSON 仕様
 - **[docs/CHARACTER_ONBOARDING.md](docs/CHARACTER_ONBOARDING.md)** — 新しいキャラクターを投入してスプライト化するまでの実務手順
 - **[docs/OPERATIONS_AND_TROUBLESHOOTING.md](docs/OPERATIONS_AND_TROUBLESHOOTING.md)** — Mac 16GB 運用のコツ、よくある破綻への対処法、オプションの LoRA 拡張ガイド
+
+### 開発・品質チェックコマンド（GitHub Actions CI と同一）
+```bash
+uv sync --group dev
+uv run ruff check src tests
+uv run ruff format --check src tests
+uv run mypy src
+uv run pytest -v
+```
 
 ---
 

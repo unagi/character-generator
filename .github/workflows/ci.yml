@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install dependencies (with dev tools)
+        run: uv sync --frozen --group dev
+
+      - name: Lint (ruff check)
+        run: uv run ruff check src tests
+
+      - name: Format check (ruff format)
+        run: uv run ruff format --check src tests
+
+      - name: Type check (mypy)
+        run: uv run mypy src
+
+      - name: Run tests (pytest)
+        run: uv run pytest -v
+
+      - name: Smoke test CLI dry-run against repository configs
+        run: |
+          uv run charframe try-prompt --prompt "Front view neutral idle pose" --dry-run
+          uv run charframe generate --prompts configs/prompts/rpg_4dir_combat.yaml --dry-run

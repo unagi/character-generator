@@ -31,7 +31,7 @@ def _extract_connected_components(mask: np.ndarray) -> tuple[np.ndarray, list[di
     current_label = 0
 
     ys_all, xs_all = np.where(mask)
-    for start_y, start_x in zip(ys_all.tolist(), xs_all.tolist()):
+    for start_y, start_x in zip(ys_all.tolist(), xs_all.tolist(), strict=True):
         if labels[start_y, start_x] != 0:
             continue
         current_label += 1
@@ -141,8 +141,8 @@ def _segment_sheet_cells(
         ys, xs = np.where(cell_mask)
         if len(xs) == 0 or len(ys) == 0:
             continue
-        x0, x1 = int(xs.min()), int(xs.max()) + 1
-        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        x0, x1 = int(np.min(xs)), int(np.max(xs)) + 1
+        y0, y1 = int(np.min(ys)), int(np.max(ys)) + 1
         sub = arr[y0:y1, x0:x1].copy()
         sub_mask = cell_mask[y0:y1, x0:x1]
         sub[~sub_mask, 3] = 0

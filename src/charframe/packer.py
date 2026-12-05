@@ -113,13 +113,13 @@ def _build_preview_html(meta: dict[str, Any], image_filename: str) -> str:
 </style>
 </head>
 <body>
-  <h2>2D Sprite Preview ({meta['frame_size']}×{meta['frame_size']}px)</h2>
+  <h2>2D Sprite Preview ({meta["frame_size"]}×{meta["frame_size"]}px)</h2>
   <div class="layout">
     <div class="panel">
       <canvas id="stage" width="240" height="240"></canvas>
       <div class="row" style="margin-top:12px;">
         <label>Zoom:</label>
-        <button onclick="setZoom(1)">1x ({meta['frame_size']}px)</button>
+        <button onclick="setZoom(1)">1x ({meta["frame_size"]}px)</button>
         <button onclick="setZoom(2)" class="active" id="z2">2x</button>
         <button onclick="setZoom(3)">3x</button>
       </div>

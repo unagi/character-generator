@@ -151,9 +151,7 @@ def prepare_colab_bundle(
         encoding="utf-8",
     )
 
-    image_files = sorted(
-        p for p in dataset_dir.glob("*.png") if not p.name.startswith("_contact_")
-    )
+    image_files = sorted(p for p in dataset_dir.glob("*.png") if not p.name.startswith("_contact_"))
     if not image_files:
         raise FileNotFoundError(f"No training PNG files found in {dataset_dir}")
 

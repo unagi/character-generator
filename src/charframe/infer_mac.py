@@ -192,15 +192,13 @@ def generate_single_image_zimage(
     dry_run: bool = False,
 ) -> list[str]:
     """Optional secondary runner: Z-Image-Turbo via `mflux` (8-bit + low-ram offload)."""
+    binary: str | None
     if dry_run:
         binary = "mflux-generate-z-image-turbo"
     else:
         binary = shutil.which("mflux-generate-z-image-turbo") or shutil.which("mflux-generate")
         if not binary:
-            raise RuntimeError(
-                "`mflux` CLI not found. Install optional zimage extra on Mac:\n"
-                "  uv sync --extra zimage"
-            )
+            raise RuntimeError("`mflux` CLI not found. Install optional zimage extra on Mac:\n  uv sync --extra zimage")
 
     cmd = build_zimage_command(
         prompt=prompt,

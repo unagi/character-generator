@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections import deque
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -113,12 +113,12 @@ def remove_background(
     """Remove background using either fast border flood-fill or rembg."""
     if method == "rembg":
         try:
-            from rembg import remove  # type: ignore[import-untyped]
+            from rembg import remove
         except ImportError as exc:
             raise RuntimeError(
                 "rembg is not installed. Install with `uv sync --extra rembg` or use method='floodfill'."
             ) from exc
-        return remove(image.convert("RGBA"))
+        return cast(Image.Image, remove(image.convert("RGBA")))
     return remove_white_background(image)
 
 
@@ -157,8 +157,8 @@ def normalize_sprite(
     if len(xs) == 0 or len(ys) == 0:
         return canvas
 
-    x0, x1 = int(xs.min()), int(xs.max()) + 1
-    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    x0, x1 = int(np.min(xs)), int(np.max(xs)) + 1
+    y0, y1 = int(np.min(ys)), int(np.max(ys)) + 1
     cropped = rgba.crop((x0, y0, x1, y1))
 
     cw, ch = cropped.size
@@ -171,9 +171,7 @@ def normalize_sprite(
     if sharpen and target_size <= 160 and scale < 0.7:
         # Sharpen RGB only while preserving smooth alpha
         r, g, b, a = resized.split()
-        rgb = Image.merge("RGB", (r, g, b)).filter(
-            ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=3)
-        )
+        rgb = Image.merge("RGB", (r, g, b)).filter(ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=3))
         r2, g2, b2 = rgb.split()
         resized = Image.merge("RGBA", (r2, g2, b2, a))
 
