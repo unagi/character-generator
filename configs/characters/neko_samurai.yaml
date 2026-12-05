@@ -1,0 +1,63 @@
+character_id: neko_samurai
+trigger_word: neko_samurai
+base_description: >-
+  2D chibi game sprite of a calico cat samurai, thick dark brown hand-drawn outline,
+  soft watercolor painted shading, 2-head-tall proportions, dark gray-brown patch on right ear,
+  light tan patch on left ear, small round dark eyes, tiny pink nose, inverted-V mouth,
+  green kimono with asanoha hemp-leaf pattern folded right-over-left migimae,
+  brown hakama pants, red katana scabbard with gold fittings worn on left hip,
+  fluffy brown-and-cream tail, pure solid white background, no floor shadow
+
+# Mirror augmentation MUST remain disabled to preserve asymmetric structure
+flip_x: false
+
+# Default dataset resolution for Z-Image-Turbo LoRA training (sufficient for <=120px sprites)
+train_resolution: 512
+
+# Expected 3x3 grid captions for sheet slicing
+sheets:
+  angles:
+    rows: 3
+    cols: 3
+    cells:
+      - name: angle_front_idle
+        caption: "front view, neutral standing pose, facing viewer"
+      - name: angle_front_left_3q
+        caption: "three-quarter front-left view, standing pose, angled slightly left"
+      - name: angle_left_profile
+        caption: "left side profile view, facing left, red katana scabbard clearly visible on near left hip"
+      - name: angle_front_right_3q
+        caption: "three-quarter front-right view, standing pose, angled slightly right"
+      - name: angle_right_profile
+        caption: "right side profile view, facing right, red katana scabbard tucked on far left hip"
+      - name: angle_back_idle
+        caption: "full back view, facing away, showing back of ears and kimono, fluffy tail visible, red scabbard angled out from left hip"
+      - name: angle_back_left_3q
+        caption: "three-quarter back-left view, standing pose, facing away-left"
+      - name: angle_back_right_3q
+        caption: "three-quarter back-right view, standing pose, facing away-right"
+      - name: angle_front_walk
+        caption: "front view, walking pose, one foot stepping forward, arms swinging slightly"
+
+  actions:
+    rows: 3
+    cols: 3
+    cells:
+      - name: action_front_ready
+        caption: "front view, ready combat stance, right paw gripping red katana hilt at left hip, determined expression"
+      - name: action_front_draw
+        caption: "front view, unsheathing katana mid-motion, silver blade partially drawn from red scabbard on left hip"
+      - name: action_front_slash
+        caption: "front view, downward sword slash attack, wielding drawn silver katana with right paw, crisp slash arc"
+      - name: action_left_walk
+        caption: "left side profile view, facing left, walking mid-stride, red scabbard on near left hip"
+      - name: action_left_slash
+        caption: "left side profile view, facing left, horizontal sword slash attack, swinging drawn silver katana forward"
+      - name: action_right_walk
+        caption: "right side profile view, facing right, walking mid-stride"
+      - name: action_right_slash
+        caption: "right side profile view, facing right, horizontal sword slash attack, swinging drawn silver katana forward"
+      - name: action_back_slash
+        caption: "back view, facing away, sword slash attack, swinging drawn silver katana"
+      - name: action_front_guard
+        caption: "front view, defensive guard pose, holding drawn silver katana across front, alert expression"

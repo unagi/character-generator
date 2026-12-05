@@ -1,0 +1,147 @@
+# Mac 16GB (FLUX 3 Image Klein MLX / 6-bit) バッチ生成用プロンプト定義
+# このファイルを編集して `uv run charframe generate` を実行するだけでカットを再生成できます
+
+character_config: configs/characters/neko_samurai.yaml
+backend: flux3             # flux3 (推奨: マルチリファレンス) または zimage (LoRA併用時)
+model_tier: 6bit           # Mac 16GB 推奨: 6bit (ピーク ~8.4-9.6GB)。余裕があれば 8bit
+upsample: false            # true にすると BFL Prompt Upsampler を有効化
+
+# 推論サイズ (16の倍数必須。Retina倍サイズ相当で描いてから output_size へ縮小する)
+gen_size: 384              # 推奨: 384 (256〜512 の範囲で調整可能)
+output_size: 120           # 最終スクエア解像度 (<=120px)
+base_seed: 42
+
+# FLUX 3 マルチリファレンス入力（最大10枚）
+# 先頭の画像が基準スタイル・基本比率として強く参照されます
+reference_images:
+  - assets/reference/neko_samurai_refs/angle_front_idle.png
+  - assets/reference/neko_samurai_refs/angle_back_idle.png
+  - assets/reference/neko_samurai_refs/angle_left_profile.png
+  - assets/reference/neko_samurai_refs/angle_right_profile.png
+  - assets/reference/neko_samurai_refs/action_front_draw.png
+  - assets/reference/neko_samurai_refs/action_front_slash.png
+  - assets/reference/neko_samurai_refs/action_left_slash.png
+  - assets/reference/neko_samurai_refs/action_right_slash.png
+
+# 全カットに自動付与される構造・画風ルール（鏡像防止）
+structure_guard: >-
+  Keep exact character design from the reference images: 2-head-tall chibi calico cat samurai,
+  thick dark brown hand-drawn outline, soft watercolor shading, dark gray-brown patch on character's right ear,
+  light tan patch on character's left ear, green asanoha kimono folded migimae, brown hakama,
+  red katana scabbard ALWAYS on character's left hip (never mirrored to right hip),
+  single full-body sprite centered on a pure solid white background (#FFFFFF), no text, no floor shadow.
+
+# 生成するアニメーション＆カット一覧
+animations:
+  idle_down:
+    fps: 4
+    frames:
+      - name: idle_down_01
+        prompt: "Front view neutral standing idle pose facing the viewer, relaxed posture, red scabbard on character's left hip."
+        seed_offset: 0
+      - name: idle_down_02
+        prompt: "Front view subtle breathing idle pose facing the viewer, slightly crouched knees, red scabbard on character's left hip."
+        seed_offset: 1
+
+  walk_down:
+    fps: 8
+    frames:
+      - name: walk_down_01
+        prompt: "Front view walking step facing the viewer, right foot stepping forward, left arm swinging slightly forward."
+        seed_offset: 10
+      - name: walk_down_02
+        prompt: "Front view walking passing pose facing the viewer, feet close together."
+        seed_offset: 11
+      - name: walk_down_03
+        prompt: "Front view walking step facing the viewer, left foot stepping forward, right arm swinging slightly forward."
+        seed_offset: 12
+      - name: walk_down_04
+        prompt: "Front view walking passing pose facing the viewer, feet close together."
+        seed_offset: 13
+
+  walk_up:
+    fps: 8
+    frames:
+      - name: walk_up_01
+        prompt: "Full back view walking away from viewer, right foot forward, fluffy tail swaying slightly, red scabbard angled out from left hip."
+        seed_offset: 20
+      - name: walk_up_02
+        prompt: "Full back view walking passing pose away from viewer, fluffy tail visible, red scabbard on left hip."
+        seed_offset: 21
+      - name: walk_up_03
+        prompt: "Full back view walking away from viewer, left foot forward, fluffy tail swaying slightly, red scabbard angled out from left hip."
+        seed_offset: 22
+      - name: walk_up_04
+        prompt: "Full back view walking passing pose away from viewer, fluffy tail visible, red scabbard on left hip."
+        seed_offset: 23
+
+  walk_left:
+    fps: 8
+    frames:
+      - name: walk_left_01
+        prompt: "Left side profile view facing left, walking mid-stride, light tan left ear facing viewer, red katana scabbard clearly visible on near left hip."
+        seed_offset: 30
+      - name: walk_left_02
+        prompt: "Left side profile view facing left, standing passing pose, red katana scabbard clearly visible on near left hip."
+        seed_offset: 31
+      - name: walk_left_03
+        prompt: "Left side profile view facing left, walking opposite leg forward, red katana scabbard clearly visible on near left hip."
+        seed_offset: 32
+      - name: walk_left_04
+        prompt: "Left side profile view facing left, standing passing pose, red katana scabbard clearly visible on near left hip."
+        seed_offset: 33
+
+  walk_right:
+    fps: 8
+    frames:
+      - name: walk_right_01
+        prompt: "Right side profile view facing right, walking mid-stride, dark gray-brown right ear facing viewer, red katana scabbard tucked on far left hip peeking behind."
+        seed_offset: 40
+      - name: walk_right_02
+        prompt: "Right side profile view facing right, standing passing pose, dark gray-brown right ear facing viewer, red scabbard tucked on far left hip."
+        seed_offset: 41
+      - name: walk_right_03
+        prompt: "Right side profile view facing right, walking opposite leg forward, dark gray-brown right ear facing viewer, red scabbard tucked on far left hip."
+        seed_offset: 42
+      - name: walk_right_04
+        prompt: "Right side profile view facing right, standing passing pose, dark gray-brown right ear facing viewer, red scabbard tucked on far left hip."
+        seed_offset: 43
+
+  attack_down:
+    fps: 10
+    frames:
+      - name: attack_down_01
+        prompt: "Front view combat ready stance facing viewer, right paw gripping red katana hilt at left hip, crouching slightly with determined expression."
+        seed_offset: 50
+      - name: attack_down_02
+        prompt: "Front view unsheathing silver katana from red scabbard on left hip, right paw pulling blade out dynamically."
+        seed_offset: 51
+      - name: attack_down_03
+        prompt: "Front view downward sword slash attack facing viewer, wielding drawn silver katana with right paw, crisp light-blue slash motion arc, empty red scabbard on left hip."
+        seed_offset: 52
+
+  attack_left:
+    fps: 10
+    frames:
+      - name: attack_left_01
+        prompt: "Left side profile view facing left, combat ready stance gripping katana hilt on near left hip."
+        seed_offset: 60
+      - name: attack_left_02
+        prompt: "Left side profile view facing left, horizontal sword slash attack swinging drawn silver katana forward with crisp motion arc, empty red scabbard on near left hip."
+        seed_offset: 61
+      - name: attack_left_03
+        prompt: "Left side profile view facing left, sword slash follow-through stance with drawn silver katana extended forward."
+        seed_offset: 62
+
+  attack_right:
+    fps: 10
+    frames:
+      - name: attack_right_01
+        prompt: "Right side profile view facing right, combat ready stance reaching across to left hip, dark gray-brown right ear facing viewer."
+        seed_offset: 70
+      - name: attack_right_02
+        prompt: "Right side profile view facing right, horizontal sword slash attack swinging drawn silver katana forward with crisp motion arc, dark gray-brown right ear facing viewer."
+        seed_offset: 71
+      - name: attack_right_03
+        prompt: "Right side profile view facing right, sword slash follow-through stance with drawn silver katana extended forward."
+        seed_offset: 72
