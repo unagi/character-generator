@@ -3071,7 +3071,7 @@ wheels = [
 
 [[package]]
 name = "rembg"
-version = "2.0.89"
+version = "2.0.90"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
@@ -3085,9 +3085,9 @@ dependencies = [
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d3/e3/cef079372edee0d79924f48e2ef5c180d23acf0979d24357b97311522777/rembg-2.0.89.tar.gz", hash = "sha256:910daf05d335ee859048b727bd660266933fe94680f9e812948b22848d99300c", size = 57263, upload-time = "2026-12-04T18:25:43.621Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/63/03249371b6304f877e631d35b155e285de29cc46ac013a927884a75bfacf/rembg-2.0.90.tar.gz", hash = "sha256:a9d477975314aa753086f43ba209250c4ed4bedcdf91aef06bbdb682d577437e", size = 57528, upload-time = "2026-12-08T18:30:11.871Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a5/c5/2481413681f7814593607b39fc545c6b3528f8cbfe986984467fd81225d9/rembg-2.0.89-py3-none-any.whl", hash = "sha256:6db523ddb37ee9ae623f0afb58c7e403b741ec8ecc0b336d8095b3069640eb6e", size = 73106, upload-time = "2026-12-04T18:25:44.679Z" },
+    { url = "https://files.pythonhosted.org/packages/79/63/ced737beda694aab7f268620e7e456d95220430cacfcf6e87d47c1c5af2e/rembg-2.0.90-py3-none-any.whl", hash = "sha256:9d837d2ea25d0dfd4746daf8b8de688d3d1169fee7c7a89be1600565850fdea0", size = 73330, upload-time = "2026-12-08T18:30:12.699Z" },
 ]
 
 [[package]]
