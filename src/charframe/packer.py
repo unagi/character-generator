@@ -22,18 +22,22 @@ def pack_spritesheet(
     sheet_name: str = "spritesheet",
     frame_size: int = 120,
 ) -> tuple[Path, Path, Path]:
-    """Pack animations into a row-per-animation spritesheet PNG + JSON + interactive HTML viewer.
+    """アニメーション別のフレーム画像群を 1 枚のスプライトシートへ結合し、JSON・HTML も出力する。
 
-    Parameters
-    ----------
-    animations:
-        Mapping of animation_name -> {"fps": int, "frames": list[Path]}
-    output_dir:
-        Destination directory.
-    sheet_name:
-        Base filename without extension.
-    frame_size:
-        Square frame size (must be <= 120 for target spec, though any positive int is supported).
+    1 行に 1 アニメーションを横並びで配置し、フレームサイズが `frame_size` と異なる画像は
+    Lanczos 補間で自動リサイズする。
+
+    Args:
+        animations: アニメーション名をキーに `{"fps": int, "frames": list[Path]}` を持つ辞書。
+        output_dir: PNG・JSON・HTML プレビューを保存する出力先ディレクトリ。
+        sheet_name: 拡張子を除いた出力ファイル名のベース（例: `"neko_samurai_120px"`）。
+        frame_size: 1 フレームあたりの正方形サイズ（ピクセル）。
+
+    Returns:
+        `(png_path, json_path, html_path)` の 3 要素タプル。
+
+    Raises:
+        ValueError: 有効なフレームが 1 枚も含まれていない場合。
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     anim_names = [k for k, v in animations.items() if v.get("frames")]
@@ -94,6 +98,15 @@ def pack_spritesheet(
 
 
 def _build_preview_html(meta: dict[str, Any], image_filename: str) -> str:
+    """スプライトシートをブラウザで再生確認するための単一 HTML 文字列を組み立てる。
+
+    Args:
+        meta: 各アニメーションの座標・FPS・Pivot を含むメタデータ辞書。
+        image_filename: HTML から相対参照するスプライトシート PNG のファイル名。
+
+    Returns:
+        1x/2x/3x 拡大・FPS 調整・アニメーション切替機能を備えたスタンドアロン HTML 文字列。
+    """
     meta_json = json.dumps(meta, ensure_ascii=False)
     return f"""<!DOCTYPE html>
 <html lang="ja">

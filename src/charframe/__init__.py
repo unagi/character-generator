@@ -1,3 +1,3 @@
-"""2D character sprite & motion frame generator (Mac 16GB + Z-Image-Turbo + LoRA)."""
+"""2D ゲームキャラクターのスプライトおよびモーションフレーム生成パッケージ（Mac 16GB MLX 対応）。"""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -51,7 +51,20 @@ def cmd_slice(
     resolution: int | None = typer.Option(None, "--res", help="Override square size (default 512)"),
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
 ) -> None:
-    """Slice a multi-cut reference sheet into clean individual reference images (+ captions & contact sheet)."""
+    """マルチカットシートを個別のリファレンス画像とキャプションへ自動分割する。
+
+    連結成分ベースで各コマを切り出し、指定された不要コマ（`--drop`）を除外して
+    PNG・`.txt` キャプション・目視検品用コンタクトシートを出力する。
+
+    Args:
+        sheet: 分割対象となるマルチカットシート画像（例: 3x3 PNG/JPG）のパス。
+        char_config: キャラクター定義 YAML ファイルのパス。
+        sheet_key: YAML 内の `sheets` セクションのキー名（例: `angles`, `actions`）。
+        out_dir: 分割後の画像とキャプションを保存する出力先ディレクトリ。
+        drop: 出力から除外する 1 始まりのセル番号（カンマ区切り、例: `"2,4"`）。
+        resolution: 出力正方形サイズの上書き値（未指定時は YAML の `train_resolution`）。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+    """
     drop_set = {int(x.strip()) for x in drop.split(",") if x.strip()} if drop else None
     saved = slice_sheet_to_dataset(
         sheet_path=sheet,
@@ -94,7 +107,24 @@ def cmd_try_prompt(
         False, "--dry-run", help="Validate inputs and print the command without running inference"
     ),
 ) -> None:
-    """Try a single text prompt on Mac 16GB and output both raw and <=120px transparent sprite."""
+    """単発プロンプトで 1 枚生成し、生画像と <=120px 透過スプライトを出力する。
+
+    `--dry-run` 指定時は推論や画像処理を実行せず、入力検証とコマンド表示のみを行う。
+
+    Args:
+        prompt: 生成したいポーズ・向き・アクションを表すプロンプト文字列。
+        refs: 参照画像ファイルまたはディレクトリのパス一覧（FLUX 3 は最大 10 枚）。
+        out: 最終的な透過スプライト PNG の出力先パス（生画像は末尾に `_raw` を付与）。
+        backend: 推論バックエンド（`"flux3"` または `"zimage"`）。
+        model_tier: FLUX 3 MLX の量子化ティア（16GB Mac 推奨は `"6bit"`）。
+        lora: `zimage` バックエンド使用時に適用する LoRA（`.safetensors`）のパス。
+        size: 最終スプライトの正方形サイズ（ピクセル）。
+        gen_size: 推論時の生成解像度（16 の倍数かつ 128 以上）。
+        seed: 乱数シード値。
+        upsample: FLUX 3 のプロンプト自動拡張を有効にするかどうか。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+        dry_run: True の場合、推論を実行せず組み立てたコマンドのみを表示する。
+    """
     raw_path = out.with_name(f"{out.stem}_raw{out.suffix}")
 
     if backend == "flux3":
@@ -158,7 +188,21 @@ def cmd_generate(
         False, "--dry-run", help="Validate YAML & references and print commands without running inference"
     ),
 ) -> None:
-    """Batch-generate all cuts from YAML on Mac 16GB and pack into <=120px spritesheet + HTML preview."""
+    """プロンプト定義 YAML から全カットを一括生成し、スプライトシート一式を出力する。
+
+    `--only` で一部アニメーションのみに絞り込んで試行でき、`--dry-run` で実行前に
+    YAML 設定・参照画像・先頭コマンドを検証できる。
+
+    Args:
+        prompts_yaml: アニメーションと各フレームのプロンプトを定義した YAML のパス。
+        out_dir: 生画像・フレーム画像・スプライトシート一式を出力するディレクトリ。
+        backend: YAML の `backend` 設定を上書きする値（`"flux3"` または `"zimage"`）。
+        model_tier: YAML の `model_tier` 設定を上書きする値（例: `"6bit"`, `"8bit"`）。
+        lora: `zimage` バックエンド使用時に適用する LoRA（`.safetensors`）のパス。
+        only: 実行対象を絞り込むアニメーション名（カンマ区切り、例: `"idle_down,attack_left"`）。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+        dry_run: True の場合、推論を実行せず検証と先頭コマンド表示のみを行う。
+    """
     only_set = {x.strip() for x in only.split(",") if x.strip()} if only else None
     res = generate_batch_from_yaml(
         prompts_yaml=prompts_yaml,
@@ -193,7 +237,22 @@ def cmd_pack(
     name: str = typer.Option("spritesheet", "--name", help="Output spritesheet base name"),
     bg_method: Literal["floodfill", "rembg"] = typer.Option("floodfill", "--bg", help="Background removal method"),
 ) -> None:
-    """Normalize a folder of PNG images to <=120px transparent squares and pack into spritesheet + HTML preview."""
+    """既存 PNG フォルダを透過正規化し、スプライトシート・JSON・HTML プレビューを生成する。
+
+    コンタクトシート（`_contact_*.png`）は自動除外し、ファイル名の先頭 2 要素
+    （`_` 区切り、例: `idle_down_01.png` → `idle_down`）でアニメーション単位にグルーピングする。
+
+    Args:
+        input_dir: 入力 PNG ファイル群が格納されたディレクトリ。
+        out_dir: 正規化フレームおよびスプライトシート一式の出力先ディレクトリ。
+        size: 各フレームの正方形サイズ（ピクセル）。
+        fps: HTML プレビューおよび JSON に記録する既定 FPS。
+        name: 出力ファイル（PNG / JSON / HTML）のベース名。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+
+    Raises:
+        typer.BadParameter: `input_dir` に対象の PNG ファイルが 1 件も存在しない場合。
+    """
     raw_files = sorted(p for p in input_dir.glob("*.png") if not p.name.startswith("_contact_"))
     if not raw_files:
         raise typer.BadParameter(f"No PNG files found in {input_dir}")
@@ -229,7 +288,16 @@ def cmd_prepare_colab(
     lr: float = typer.Option(1e-4, "--lr", help="Learning rate"),
     rank: int = typer.Option(16, "--rank", help="LoRA rank"),
 ) -> None:
-    """[Optional] Build Colab L4+ Z-Image-Turbo LoRA training ZIP bundle."""
+    """[任意] Google Colab (L4+) で Z-Image-Turbo LoRA を学習するための ZIP バンドルを作成する。
+
+    Args:
+        char_config: キャラクター定義 YAML ファイルのパス。
+        dataset_dir: `slice` で作成した学習用データセット（PNG + TXT）のディレクトリ。
+        out_dir: 学習設定 YAML と Colab 用 ZIP の出力先ディレクトリ。
+        steps: LoRA 学習ステップ数。
+        lr: 学習率（Learning Rate）。
+        rank: LoRA のランク値。
+    """
     yaml_path, zip_path = prepare_colab_bundle(
         char_config_path=char_config,
         dataset_dir=dataset_dir,

@@ -28,7 +28,19 @@ MAX_FLUX3_REFERENCES = 10
 
 
 def validate_gen_size(size: int) -> int:
-    """Validate that generation size is a positive multiple of 16 (VAE 8x * patch 2x)."""
+    """推論時の生成解像度が制約（128 以上かつ 16 の倍数）を満たすか検証する。
+
+    VAE の 8 倍ダウンサンプリング × パッチサイズ 2 の都合上、16 の倍数である必要がある。
+
+    Args:
+        size: 検証する画像の一辺のピクセル数（推奨値: 256 / 384 / 512）。
+
+    Returns:
+        検証済みの解像度（入力値そのまま）。
+
+    Raises:
+        ValueError: `size` が 128 未満、または 16 の倍数でない場合。
+    """
     if size < 128 or size % 16 != 0:
         raise ValueError(
             f"gen_size must be a multiple of 16 and >= 128 (got {size}). "
@@ -38,7 +50,21 @@ def validate_gen_size(size: int) -> int:
 
 
 def resolve_reference_images(refs: list[Path]) -> list[Path]:
-    """Expand directories or file paths into a sorted list of reference PNG/JPG paths."""
+    """参照画像のファイル・ディレクトリ指定を展開し、ソート済みの画像パス一覧を返す。
+
+    ディレクトリ指定時は `_` 始まりのファイル（コンタクトシート等）を自動除外し、
+    PNG / JPG / JPEG / WEBP のみを収集する。
+
+    Args:
+        refs: 参照画像ファイルまたはディレクトリのパス一覧。
+
+    Returns:
+        展開済みの参照画像パス一覧（最大 `MAX_FLUX3_REFERENCES` 枚）。
+
+    Raises:
+        FileNotFoundError: 存在しないパスが指定された場合。
+        ValueError: 展開後の参照画像が `MAX_FLUX3_REFERENCES`（10 枚）を超えた場合。
+    """
     resolved: list[Path] = []
     for ref in refs:
         if ref.is_dir():
@@ -68,7 +94,22 @@ def build_flux3_command(
     upsample: bool = False,
     binary: str = "flux3-mlx",
 ) -> list[str]:
-    """Construct the `flux3-mlx` CLI command for FLUX 3 Image Klein."""
+    """FLUX 3 Image Klein (`flux3-mlx`) を呼び出すコマンド引数リストを組み立てる。
+
+    Args:
+        prompt: 生成内容を指定するプロンプト文字列。
+        output_path: 生成画像の保存先パス。
+        reference_images: マルチリファレンス用の画像ファイルまたはディレクトリ一覧。
+        model_tier: 量子化ティア（16GB Mac 推奨は `"6bit"`）。
+        width: 生成幅（16 の倍数かつ 128 以上）。
+        height: 生成高さ（16 の倍数かつ 128 以上）。
+        seed: 乱数シード値。
+        upsample: True の場合、`--upsample` フラグを付与する。
+        binary: 実行バイナリ名またはフルパス。
+
+    Returns:
+        `subprocess.run()` へそのまま渡せるコマンド引数リスト。
+    """
     validate_gen_size(width)
     validate_gen_size(height)
     refs = resolve_reference_images(reference_images)
@@ -107,9 +148,24 @@ def generate_single_image_flux3(
     upsample: bool = False,
     dry_run: bool = False,
 ) -> list[str]:
-    """Run FLUX 3 Image Klein inference on Mac 16GB via `flux3-mlx`.
+    """`flux3-mlx` を使って Mac 16GB 上で画像を 1 枚生成する。
 
-    Returns the exact command list executed (or printed in dry-run mode).
+    Args:
+        prompt: 生成内容を指定するプロンプト文字列。
+        output_path: 生成画像の保存先パス。
+        reference_images: マルチリファレンス用の画像ファイルまたはディレクトリ一覧。
+        model_tier: 量子化ティア（16GB Mac 推奨は `"6bit"`）。
+        width: 生成幅（16 の倍数かつ 128 以上）。
+        height: 生成高さ（16 の倍数かつ 128 以上）。
+        seed: 乱数シード値。
+        upsample: True の場合、プロンプト自動拡張を有効にする。
+        dry_run: True の場合、実コマンドを実行せずコマンドリストのみを返す。
+
+    Returns:
+        実行した（またはドライランで組み立てた）コマンド引数リスト。
+
+    Raises:
+        RuntimeError: `dry_run=False` かつ `flux3-mlx` コマンドが PATH 上に見つからない場合。
     """
     binary = "flux3-mlx" if dry_run else shutil.which("flux3-mlx")
     if not binary:
@@ -149,7 +205,24 @@ def build_zimage_command(
     low_ram: bool = True,
     binary: str = "mflux-generate-z-image-turbo",
 ) -> list[str]:
-    """Construct the optional `mflux` CLI command for Z-Image-Turbo + LoRA."""
+    """任意バックエンド `mflux`（Z-Image-Turbo + LoRA）用のコマンド引数リストを組み立てる。
+
+    Args:
+        prompt: 生成内容を指定するプロンプト文字列。
+        output_path: 生成画像の保存先パス。
+        lora_path: 適用する LoRA（`.safetensors`）のパス。不要時は `None`。
+        lora_scale: LoRA の適用強度（既定 `0.85`）。
+        width: 生成幅（16 の倍数かつ 128 以上）。
+        height: 生成高さ（16 の倍数かつ 128 以上）。
+        steps: 推論ステップ数（Z-Image-Turbo 推奨は 8）。
+        seed: 乱数シード値。
+        quantize: 量子化ビット数（既定 8）。
+        low_ram: True の場合、省メモリ逐次オフロード（`--low-ram`）を有効にする。
+        binary: 実行バイナリ名またはフルパス。`mflux-generate` の場合は `--model z-image-turbo` を自動補完する。
+
+    Returns:
+        `subprocess.run()` へそのまま渡せるコマンド引数リスト。
+    """
     validate_gen_size(width)
     validate_gen_size(height)
     cmd = [
@@ -191,7 +264,27 @@ def generate_single_image_zimage(
     low_ram: bool = True,
     dry_run: bool = False,
 ) -> list[str]:
-    """Optional secondary runner: Z-Image-Turbo via `mflux` (8-bit + low-ram offload)."""
+    """任意バックエンド `mflux`（Z-Image-Turbo）を使って画像を 1 枚生成する。
+
+    Args:
+        prompt: 生成内容を指定するプロンプト文字列。
+        output_path: 生成画像の保存先パス。
+        lora_path: 適用する LoRA（`.safetensors`）のパス。不要時は `None`。
+        lora_scale: LoRA の適用強度。
+        width: 生成幅（16 の倍数かつ 128 以上）。
+        height: 生成高さ（16 の倍数かつ 128 以上）。
+        steps: 推論ステップ数。
+        seed: 乱数シード値。
+        quantize: 量子化ビット数。
+        low_ram: True の場合、省メモリ逐次オフロードを有効にする。
+        dry_run: True の場合、実コマンドを実行せずコマンドリストのみを返す。
+
+    Returns:
+        実行した（またはドライランで組み立てた）コマンド引数リスト。
+
+    Raises:
+        RuntimeError: `dry_run=False` かつ `mflux` 系バイナリが PATH 上に見つからない場合。
+    """
     binary: str | None
     if dry_run:
         binary = "mflux-generate-z-image-turbo"
@@ -220,7 +313,14 @@ def generate_single_image_zimage(
 
 
 def format_cmd(cmd: list[str]) -> str:
-    """Format a subprocess command list for readable logging / dry-run display."""
+    """コマンド引数リストをシェルへそのまま貼り付けられる表示用文字列へ整形する。
+
+    Args:
+        cmd: 実行コマンドの引数リスト。
+
+    Returns:
+        適切にクォートされた単一のコマンド文字列。
+    """
     return shlex.join(cmd)
 
 
@@ -234,7 +334,28 @@ def generate_batch_from_yaml(
     only_animations: set[str] | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Generate all cuts defined in a prompts YAML, post-process to <=120px, and pack spritesheet."""
+    """プロンプト定義 YAML の全カットを一括生成し、後処理・スプライトシート化まで実行する。
+
+    各フレームのプロンプト末尾へ YAML の `structure_guard`（鏡像防止ルール）を結合して生成し、
+    `dry_run=False` 時は 1 枚ずつ `process_frame_file()` で透過正規化したうえで
+    `pack_spritesheet()` により PNG・JSON・HTML プレビューを出力する。
+
+    Args:
+        prompts_yaml: バッチ生成用のプロンプト定義 YAML パス。
+        output_dir: 生画像（`raw/`）・フレーム（`frames/`）・スプライトシート一式の出力先。
+        lora_path: `zimage` バックエンド使用時に適用する LoRA（`.safetensors`）パス。
+        backend_override: YAML の `backend` を上書きする指定（未指定時は YAML の値）。
+        model_tier_override: YAML の `model_tier` を上書きする指定（未指定時は YAML の値）。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+        only_animations: 生成対象を絞り込むアニメーション名の集合（未指定時は全件）。
+        dry_run: True の場合、推論・画像処理・パッキングをスキップし検証結果とコマンド一覧のみ返す。
+
+    Returns:
+        `backend`, `frame_count`, `commands`（さらに `dry_run=False` 時は `png`, `json`, `html`）を含む結果辞書。
+
+    Raises:
+        ValueError: `backend="flux3"` なのに参照画像が 1 枚も指定されていない場合。
+    """
     spec: dict[str, Any] = yaml.safe_load(prompts_yaml.read_text(encoding="utf-8"))
     char_cfg_path = Path(spec["character_config"])
     char_cfg: dict[str, Any] = yaml.safe_load(char_cfg_path.read_text(encoding="utf-8"))
