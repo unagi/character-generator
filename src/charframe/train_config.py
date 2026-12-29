@@ -27,12 +27,24 @@ def build_aitoolkit_config(
     resolution: int | None = None,
     quantize_for_l4: bool = True,
 ) -> dict[str, Any]:
-    """Build an ostris/ai-toolkit config targeting Z-Image-Turbo on Colab L4 (24GB) or higher.
+    """Google Colab (L4 24GB 以上) 向けの `ostris/ai-toolkit` 学習設定辞書を構築する。
 
-    Key safeguards:
-    - Uses `ostris/zimage_turbo_training_adapter` so 8-step distillation does not break.
-    - Forces `flip_x: false` so asymmetric character structure (left-hip katana, migimae kimono,
-      ear patches) is strictly preserved without mirror contamination.
+    主な安全ガード:
+      - 8 ステップ蒸留モデルの破綻を防ぐため `ostris/zimage_turbo_training_adapter` を自動指定する。
+      - 左右非対称デザイン（左腰の刀・右前の着物など）の鏡像反転を防ぐため `flip_x=False` / `flip_y=False` を強制する。
+
+    Args:
+        char_config_path: キャラクター定義 YAML ファイルのパス。
+        dataset_dir_in_colab: Colab 環境内でデータセットを配置するパス。
+        output_dir_in_colab: Colab 環境内で学習成果物を出力するパス。
+        steps: 学習ステップ数。
+        lr: 学習率（Learning Rate）。
+        lora_rank: LoRA のランク（`linear` / `linear_alpha` に同値を設定）。
+        resolution: 学習解像度の上書き値（未指定時は YAML の `train_resolution`、既定 512）。
+        quantize_for_l4: L4 GPU (24GB) 向けにモデルとテキストエンコーダの量子化を有効にするか。
+
+    Returns:
+        `ostris/ai-toolkit` の設定 YAML へそのまま書き出せる辞書オブジェクト。
     """
     cfg: dict[str, Any] = yaml.safe_load(char_config_path.read_text(encoding="utf-8"))
     char_id = cfg["character_id"]
@@ -132,7 +144,25 @@ def prepare_colab_bundle(
     lr: float = 1e-4,
     lora_rank: int = 16,
 ) -> tuple[Path, Path]:
-    """Write ai-toolkit YAML and package dataset + config into a single Colab-ready ZIP."""
+    """学習設定 YAML とデータセット（PNG + TXT）を 1 つの Colab 用 ZIP にまとめる。
+
+    コンタクトシート（`_contact_*.png`）は自動的に除外する。リポジトリ内に
+    `notebooks/train_zimage_lora_colab.ipynb` が存在する場合は、出力ディレクトリへ並べてコピーする。
+
+    Args:
+        char_config_path: キャラクター定義 YAML ファイルのパス。
+        dataset_dir: 学習用 PNG（および任意の同名 `.txt` キャプション）が置かれたディレクトリ。
+        bundle_output_dir: 生成した YAML と ZIP を保存する出力先ディレクトリ。
+        steps: 学習ステップ数。
+        lr: 学習率（Learning Rate）。
+        lora_rank: LoRA のランク値。
+
+    Returns:
+        `(yaml_path, zip_path)` の 2 要素タプル。
+
+    Raises:
+        FileNotFoundError: `dataset_dir` に学習対象の PNG ファイルが 1 枚も見つからない場合。
+    """
     cfg_data = yaml.safe_load(char_config_path.read_text(encoding="utf-8"))
     char_id = cfg_data["character_id"]
 

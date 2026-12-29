@@ -63,8 +63,32 @@ line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
-ignore = ["B008", "E501"]
+# Autofix で機械修正できるルールを中心とし、手動対応が必要なルールは最小限に抑える
+select = [
+    "E4",   # import 関連の構文エラー
+    "E7",   # 文の構文エラー
+    "E9",   # 実行時構文エラー
+    "F",    # Pyflakes（未使用 import・未定義名など）
+    "I",    # isort（import の自動並び替え）
+    "UP",   # pyupgrade（Python 3.11+ のモダン記法へ自動更新）
+    "B",    # flake8-bugbear（定番のバグパターン防止）
+    "C4",   # flake8-comprehensions（内包表記の自動簡潔化）
+    "SIM",  # flake8-simplify（条件式などの自動簡潔化）
+    "PIE",  # flake8-pie（冗長コードの自動除去）
+    "RET",  # flake8-return（不要な else / return の自動整理）
+    "RUF",  # Ruff 固有ルール（不要キャスト除去など）
+    "FURB", # refurb（モダンな書き方への自動更新）
+]
+ignore = [
+    "B008",   # Typer のデフォルト引数（typer.Option(...)）を許可
+    "E711",   # numpy 等の比較演算子オーバーロード競合を回避
+    "E712",   # numpy 等の真偽値比較オーバーロード競合を回避
+    "RUF001", # 日本語文字列中の全角記号・文字への誤検知を回避
+    "RUF002", # 日本語 Docstring 中の全角記号・文字への誤検知を回避
+    "RUF003", # 日本語コメント中の全角記号・文字への誤検知を回避
+]
+fixable = ["ALL"]
+unfixable = []
 
 [tool.mypy]
 python_version = "3.11"
@@ -74,4 +98,14 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src/charframe"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = [
+    'if __name__ == "__main__":',
+    "if TYPE_CHECKING:",
+]
 

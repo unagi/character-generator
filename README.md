@@ -134,18 +134,25 @@ character-frame-generator/
 
 ## メンテナンス・詳細ドキュメント
 
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — **開発者向けガイド**（環境セットアップ、Ruff Autofix、テスト・カバレッジ、日本語 Docstring、PR 起票手順）
 - **[docs/MODULES.md](docs/MODULES.md)** — **【教科書版】各 Python モジュールの処理概要・アルゴリズム解説**（入力・内部手順・出力を日本語で網羅）
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — 設計意図（なぜ FLUX 3 6-bit か、なぜ 384px→120px か）とデータフロー・JSON 仕様
 - **[docs/CHARACTER_ONBOARDING.md](docs/CHARACTER_ONBOARDING.md)** — 新しいキャラクターを投入してスプライト化するまでの実務手順
 - **[docs/OPERATIONS_AND_TROUBLESHOOTING.md](docs/OPERATIONS_AND_TROUBLESHOOTING.md)** — Mac 16GB 運用のコツ、よくある破綻への対処法、オプションの LoRA 拡張ガイド
 
-### 開発・品質チェックコマンド（GitHub Actions CI と同一）
+### 開発・品質チェックコマンド（詳細は [CONTRIBUTING.md](CONTRIBUTING.md) を参照）
 ```bash
-uv sync --group dev
+uv sync --frozen --group dev
+
+# Autofix & 自動フォーマット
+uv run ruff check --fix src tests
+uv run ruff format src tests
+
+# 品質チェック（GitHub Actions CI と同一）
 uv run ruff check src tests
 uv run ruff format --check src tests
 uv run mypy src
-uv run pytest -v
+uv run pytest -v --cov=charframe --cov-report=term-missing
 ```
 
 ---

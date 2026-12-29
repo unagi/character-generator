@@ -24,7 +24,18 @@ from charframe.postprocess import normalize_sprite, remove_background
 
 
 def _extract_connected_components(mask: np.ndarray) -> tuple[np.ndarray, list[dict[str, Any]]]:
-    """Label 8-connected components in a boolean foreground mask without extra dependencies."""
+    """2 値前景マスクから 8 近傍の連結成分を抽出し、ラベル配列と各成分の統計情報を返す。
+
+    外部ライブラリ（SciPy / OpenCV 等）に依存せず、標準 deque による BFS でラベリングする。
+
+    Args:
+        mask: 前景ピクセルが True となる 2 次元 bool 配列（shape: `(H, W)`）。
+
+    Returns:
+        `(labels, comps)` のタプル。
+        `labels` は各ピクセルの成分 ID（背景は 0）を格納する int32 配列、
+        `comps` は各成分の `label`, `area`, 重心 `(cx, cy)`, `bbox` を持つ辞書のリスト。
+    """
     h, w = mask.shape
     labels = np.zeros((h, w), dtype=np.int32)
     comps: list[dict[str, Any]] = []
@@ -42,6 +53,7 @@ def _extract_connected_components(mask: np.ndarray) -> tuple[np.ndarray, list[di
         sum_x = 0.0
         sum_y = 0.0
         min_x = max_x = start_x
+        # np.where は行優先（y 昇順）で走査するため、start_y が常にこの成分の最小 y になる
         min_y = max_y = start_y
 
         while q:
@@ -53,8 +65,6 @@ def _extract_connected_components(mask: np.ndarray) -> tuple[np.ndarray, list[di
                 min_x = cx
             if cx > max_x:
                 max_x = cx
-            if cy < min_y:
-                min_y = cy
             if cy > max_y:
                 max_y = cy
 
@@ -82,6 +92,15 @@ def _extract_connected_components(mask: np.ndarray) -> tuple[np.ndarray, list[di
 
 
 def _bbox_distance(b1: tuple[int, int, int, int], b2: tuple[int, int, int, int]) -> float:
+    """2 つのバウンディングボックス間の最短ユークリッド距離を返す（重なっている場合は 0.0）。
+
+    Args:
+        b1: 1 つ目の矩形 `(x0, y0, x1, y1)`。
+        b2: 2 つ目の矩形 `(x0, y0, x1, y1)`。
+
+    Returns:
+        2 つの矩形間の最短距離（ピクセル単位）。
+    """
     dx = max(0, b1[0] - b2[2], b2[0] - b1[2])
     dy = max(0, b1[1] - b2[3], b2[1] - b1[3])
     return float((dx * dx + dy * dy) ** 0.5)
@@ -93,8 +112,21 @@ def _segment_sheet_cells(
     cols: int,
     alpha_threshold: int = 20,
 ) -> dict[int, Image.Image]:
-    """Segment sprites on a grid sheet using connected components so overhanging blades/effects
-    stay attached to their owner and never bleed into neighboring cells."""
+    """グリッド状の透過シートを連結成分ベースで各セルのキャラクター画像へ分離する。
+
+    各セル内で最大の有効連結成分を「本体」とみなし、離れた斬撃エフェクト等の小パーツは
+    バウンディングボックス間距離が最も近い本体へ統合する。これにより、セル境界をまたぐ武器が
+    途切れず、隣のコマの映り込みも防げる。
+
+    Args:
+        rgba: 背景透過済みのシート全体 RGBA 画像。
+        rows: グリッドの行数。
+        cols: グリッドの列数。
+        alpha_threshold: 前景とみなす最小アルファ値（既定 20）。
+
+    Returns:
+        0 始まりのセル番号をキー、切り出した RGBA 画像を値とする辞書。
+    """
     arr = np.array(rgba, dtype=np.uint8)
     h, w, _ = arr.shape
     fg_mask = arr[:, :, 3] >= alpha_threshold
@@ -139,8 +171,6 @@ def _segment_sheet_cells(
     for cell_idx, label_set in cell_label_sets.items():
         cell_mask = np.isin(labels, list(label_set))
         ys, xs = np.where(cell_mask)
-        if len(xs) == 0 or len(ys) == 0:
-            continue
         x0, x1 = int(np.min(xs)), int(np.max(xs)) + 1
         y0, y1 = int(np.min(ys)), int(np.max(ys)) + 1
         sub = arr[y0:y1, x0:x1].copy()
@@ -161,10 +191,23 @@ def slice_sheet_to_dataset(
     drop_indices: set[int] | None = None,
     cell_inset_ratio: float = 0.02,
 ) -> list[Path]:
-    """Slice a grid character sheet into normalized square images + .txt captions.
+    """マルチカットシートを個別 PNG と `.txt` キャプションへ分割し、検品用コンタクトシートも出力する。
 
-    Uses whole-sheet connected-component segmentation so weapons or slash arcs that
-    slightly cross grid lines stay intact and do not bleed into adjacent frames.
+    連結成分で検出できなかったセルは、グリッド座標から `cell_inset_ratio` だけ内側に寄せた
+    フォールバッククロップで切り出す。
+
+    Args:
+        sheet_path: 分割対象となるマルチカットシート画像のパス。
+        char_config_path: キャラクター定義 YAML ファイルのパス。
+        sheet_key: YAML 内の `sheets` セクションのキー名（例: `"angles"`）。
+        output_dir: 分割後の PNG・`.txt`・`_contact_<sheet_key>.png` を保存するディレクトリ。
+        resolution: 出力正方形サイズの上書き値（未指定時は YAML の `train_resolution`、既定 512）。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+        drop_indices: 保存対象から除外する 1 始まりのセル番号集合（コンタクトシートには `[DROPPED]` 表示）。
+        cell_inset_ratio: フォールバッククロップ時にセル各辺から内側へ寄せる比率（既定 0.02）。
+
+    Returns:
+        実際に保存された個別 PNG 画像パスのリスト（除外セルとコンタクトシートは含まない）。
     """
     cfg: dict[str, Any] = yaml.safe_load(char_config_path.read_text(encoding="utf-8"))
     trigger = cfg["trigger_word"]
@@ -196,10 +239,10 @@ def slice_sheet_to_dataset(
         else:
             r = idx // cols
             c = idx % cols
-            x0 = int(round((c + cell_inset_ratio) * cell_w))
-            y0 = int(round((r + cell_inset_ratio) * cell_h))
-            x1 = int(round((c + 1 - cell_inset_ratio) * cell_w))
-            y1 = int(round((r + 1 - cell_inset_ratio) * cell_h))
+            x0 = round((c + cell_inset_ratio) * cell_w)
+            y0 = round((r + cell_inset_ratio) * cell_h)
+            x1 = round((c + 1 - cell_inset_ratio) * cell_w)
+            y1 = round((r + 1 - cell_inset_ratio) * cell_h)
             rgba = sheet_rgba.crop((x0, y0, x1, y1))
 
         norm = normalize_sprite(
@@ -242,6 +285,15 @@ def _save_contact_sheet(
     out_path: Path,
     tile_size: int = 256,
 ) -> None:
+    """目視検品（破綻・鏡像コマ確認）用の番号付きコンタクトシート画像を保存する。
+
+    Args:
+        tiles: `(セル番号, 名前, サムネイル元画像, 除外フラグ)` のリスト。
+        rows: グリッドの行数。
+        cols: グリッドの列数。
+        out_path: コンタクトシート PNG の保存先パス。
+        tile_size: 1 タイルあたりの表示サイズ（ピクセル、既定 256）。
+    """
     pad = 8
     header = 24
     sheet_w = cols * (tile_size + pad) + pad

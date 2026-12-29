@@ -27,10 +27,19 @@ def remove_white_background(
     chroma_threshold: int = 26,
     soft_band: int = 28,
 ) -> Image.Image:
-    """Remove solid white background via border flood-fill with anti-aliased edge defringing.
+    """外周 4 辺からの幅優先探索（BFS）で白背景を透過し、輪郭の白フチを除去する。
 
-    Safe for characters with white fur/faces because flood-fill only removes exterior white
-    regions connected to the image border, stopping at dark outlines.
+    外周に接続している「高輝度かつ低彩度」のピクセルだけを透明化するため、
+    アウトラインに囲まれたキャラクター内部の白い顔や毛並みは消えずに保護される。
+
+    Args:
+        image: 透過対象の PIL 画像。
+        white_threshold: 背景候補とみなす最小輝度（0〜255、既定 232）。
+        chroma_threshold: 背景候補とみなす最大彩度差 `max(RGB) - min(RGB)`（既定 26）。
+        soft_band: 輪郭外周 1px の白フチ（ハロ）を段階的に減衰させる輝度幅（既定 28）。
+
+    Returns:
+        白背景が透過・デフリンジ処理された RGBA 形式の PIL 画像。
     """
     rgba = image.convert("RGBA")
     arr = np.array(rgba, dtype=np.uint8)
@@ -110,7 +119,18 @@ def remove_background(
     image: Image.Image,
     method: Literal["floodfill", "rembg"] = "floodfill",
 ) -> Image.Image:
-    """Remove background using either fast border flood-fill or rembg."""
+    """指定された方式（外周フラッドフィルまたは rembg）で背景を透過する。
+
+    Args:
+        image: 背景を除去する PIL 画像。
+        method: 背景透過アルゴリズム。`"floodfill"`（既定・高速）または `"rembg"`（ML ベース）。
+
+    Returns:
+        背景透過済みの RGBA 画像。
+
+    Raises:
+        RuntimeError: `method="rembg"` を指定したが `rembg` が未インストールの場合。
+    """
     if method == "rembg":
         try:
             from rembg import remove
@@ -131,23 +151,23 @@ def normalize_sprite(
     sharpen: bool = True,
     alpha_threshold: int = 16,
 ) -> Image.Image:
-    """Crop foreground, align footline & center of mass, and fit into a square canvas.
+    """透過スプライトを切り出し、足元ラインと水平中央を揃えて正方形キャンバスへ配置する。
 
-    Parameters
-    ----------
-    rgba:
-        Transparent RGBA sprite image.
-    target_size:
-        Output square side length in pixels (e.g., 120, 96, 64, or 512 for training).
-    fill_ratio:
-        Maximum proportion of the canvas occupied by the sprite's larger bounding dimension.
-    foot_margin_ratio:
-        Distance from the bottom of the canvas to the sprite's footline.
-    background:
-        Canvas fill color. Use (0, 0, 0, 0) for transparent sprites, or (255, 255, 255, 255)
-        for white-background LoRA training images.
-    sharpen:
-        Apply light unsharp mask after downsampling to keep outlines crisp at <=120px.
+    不透明ピクセルが存在しない場合は指定 `background` で塗りつぶした空の正方形キャンバスを返す。
+    大幅な縮小（`target_size <= 160` かつ `scale < 0.7`）かつ `sharpen=True` の場合は、
+    アルファチャンネルを壊さないよう RGB のみに軽い UnsharpMask を掛けて輪郭を鮮明に保つ。
+
+    Args:
+        rgba: 背景透過済みの RGBA 画像。
+        target_size: 出力正方形の一辺サイズ（ピクセル。ゲーム用は 120、学習用は 512 など）。
+        fill_ratio: キャンバスに対するキャラクター長辺の占有率（既定 0.84）。
+        foot_margin_ratio: キャンバス下端から接地ライン（足元 Pivot）までの余白比率（既定 0.05）。
+        background: キャンバス背景色 RGBA（透過は `(0, 0, 0, 0)`、白背景は `(255, 255, 255, 255)`）。
+        sharpen: 縮小後の輪郭強調を有効にするかどうか。
+        alpha_threshold: 前景とみなす最小アルファ値（既定 16）。
+
+    Returns:
+        `target_size × target_size` に正規化された RGBA 画像。
     """
     rgba = rgba.convert("RGBA")
     alpha = np.array(rgba.getchannel("A"))
@@ -162,10 +182,10 @@ def normalize_sprite(
     cropped = rgba.crop((x0, y0, x1, y1))
 
     cw, ch = cropped.size
-    max_dim = max(1, int(round(target_size * fill_ratio)))
+    max_dim = max(1, round(target_size * fill_ratio))
     scale = min(max_dim / cw, max_dim / ch)
-    new_w = max(1, int(round(cw * scale)))
-    new_h = max(1, int(round(ch * scale)))
+    new_w = max(1, round(cw * scale))
+    new_h = max(1, round(ch * scale))
 
     resized = cropped.resize((new_w, new_h), Image.Resampling.LANCZOS)
     if sharpen and target_size <= 160 and scale < 0.7:
@@ -177,7 +197,7 @@ def normalize_sprite(
 
     # Align X to center, Y to consistent footline
     paste_x = (target_size - new_w) // 2
-    foot_y = target_size - int(round(target_size * foot_margin_ratio))
+    foot_y = target_size - round(target_size * foot_margin_ratio)
     paste_y = max(0, min(target_size - new_h, foot_y - new_h))
 
     if background[3] == 255:
@@ -195,7 +215,19 @@ def process_frame_file(
     white_bg: bool = False,
     sharpen: bool = True,
 ) -> Path:
-    """Process a single raw image into a normalized square game sprite."""
+    """単一の画像ファイルを読み込み、背景透過・正規化を行って PNG として保存する。
+
+    Args:
+        input_path: 処理対象となる入力画像のパス。
+        output_path: 正規化後 PNG の保存先パス（親ディレクトリが無ければ自動作成）。
+        target_size: 出力正方形の一辺サイズ（ピクセル）。
+        bg_method: 背景透過アルゴリズム（`"floodfill"` または `"rembg"`）。
+        white_bg: True の場合は白背景 RGB PNG、False の場合は透過 RGBA PNG として保存する。
+        sharpen: 縮小後の輪郭強調を有効にするかどうか。
+
+    Returns:
+        保存先ファイルのパス（`output_path`）。
+    """
     img = Image.open(input_path)
     rgba = remove_background(img, method=bg_method)
     bg_color = (255, 255, 255, 255) if white_bg else (0, 0, 0, 0)
